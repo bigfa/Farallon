@@ -6,11 +6,17 @@ Farallon is a simple single column wordpress theme with perfect performace and e
 
 [中文说明](https://github.com/bigfa/Farallon/blob/develop/README_CN.md)
 
-latest version : `0.9.3`
+latest version : `0.10.0`
 
 [Simple User Guide(Chinese)](https://fatesinger.com/101971)
 
 ## Changelog
+
+### 0.10.0
+
+- Security hardening: added capability, nonce, and sanitization checks to theme settings, theme updater, category cover fields, and REST API endpoints; enabled SSL verification for update checks; fixed XSS/escaping across templates, head meta, comments, and frontend JS
+- Fixed broken features: enabled `headcode` and `title_sep` settings, removed hardcoded Twitter handle, fixed admin setting save notice and category cover upload value update, fixed TOC generation for custom heading levels and duplicate headings, fixed search & settings parity in Load More, fixed dark mode media queries overriding explicit light mode, fixed CJK reading time calculation, fixed archive view/header scroll selectors, and fixed tag archive links and `wp_footer()` placement
+- Performance & engineering: cached post reading time, image count, archive page HTML, and blogroll friend hosts; eliminated redundant `the_content` filter runs in loops; improved keyboard accessibility and semantics; modernized Gulp build scripts and TypeScript/SCSS assets
 
 ### 0.9.3
 
