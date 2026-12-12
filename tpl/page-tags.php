@@ -8,23 +8,29 @@ get_header(); ?>
     <?php while (have_posts()) : the_post(); ?>
         <article class="fArticle fArticle--wide" itemscope="itemscope" itemtype="http://schema.org/Article">
             <header class="fArticle--header">
-                <h2 class="fArticle--headline"><?php the_title(); ?></h2>
+                <h1 class="fArticle--headline"><?php the_title(); ?></h1>
             </header>
             <div class="tagCard">
-                <?php $categories = get_terms([
+                <?php
+                $tags = get_terms([
                     'taxonomy' => 'post_tag',
                     'hide_empty' => false,
-                    // 'orderby' => 'meta_value_num',
                     'order' => 'DESC',
-                    // 'meta_key' => '_views',
                 ]);
-                foreach ($categories as $category) {
-                    $link = get_term_link($category, 'category')
+                if (!empty($tags) && !is_wp_error($tags)) {
+                    foreach ($tags as $tag) {
+                        $link = get_term_link($tag, 'post_tag');
+                        if (is_wp_error($link)) {
+                            continue;
+                        }
                 ?>
-                    <a class="tagCard--item" title="<?php echo $category->name; ?>" aria-label="<?php echo $category->name; ?>" href="<?php echo $link; ?>" data-count="<?php echo $category->count; ?>">
-                        <div class="tagCard--title"><?php echo $category->name; ?></div>
-                    </a>
-                <?php } ?>
+                        <a class="tagCard--item" title="<?php echo esc_attr($tag->name); ?>" aria-label="<?php echo esc_attr($tag->name); ?>" href="<?php echo esc_url($link); ?>" data-count="<?php echo esc_attr((string)(int)$tag->count); ?>">
+                            <div class="tagCard--title"><?php echo esc_html($tag->name); ?></div>
+                        </a>
+                <?php
+                    }
+                }
+                ?>
             </div>
         </article>
     <?php endwhile; ?>

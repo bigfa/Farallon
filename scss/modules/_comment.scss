@@ -105,6 +105,11 @@
         .comment-reply-link {
             margin-left: auto;
             font-size: 12px;
+            border: 0;
+            background: transparent;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
 
             svg {
                 fill: var(--farallon-text-gray);
@@ -273,8 +278,10 @@
         }
 
         @media (prefers-color-scheme: dark) {
-            background-color: rgba(63, 63, 70, 0.15);
-            border-color: #3f3f46;
+            .auto & {
+                background-color: rgba(63, 63, 70, 0.15);
+                border-color: #3f3f46;
+            }
         }
     }
 
@@ -304,9 +311,11 @@
         }
 
         @media (prefers-color-scheme: dark) {
-            background-color: rgba(63, 63, 70, 1);
-            &:hover {
-                background-color: rgba(82, 82, 91, 1);
+            .auto & {
+                background-color: rgba(63, 63, 70, 1);
+                &:hover {
+                    background-color: rgba(82, 82, 91, 1);
+                }
             }
         }
     }

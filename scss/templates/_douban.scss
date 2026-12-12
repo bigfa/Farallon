@@ -31,6 +31,8 @@
     }
 
     @media (prefers-color-scheme: dark) {
-        background: rgba(63, 63, 70, 0.15);
+        .auto & {
+            background: rgba(63, 63, 70, 0.15);
+        }
     }
 }

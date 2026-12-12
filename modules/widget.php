@@ -1,6 +1,5 @@
 <?php
 class Farallon_Widget extends WP_Widget
-
 {
     function __construct()
     {
@@ -10,22 +9,35 @@ class Farallon_Widget extends WP_Widget
 
     function widget($args, $instance)
     {
-        extract($args);
-        echo $before_widget;
         $user = get_user_by('ID', 1);
+        if (!$user) {
+            $admins = get_users(array(
+                'role' => 'administrator',
+                'number' => 1,
+                'orderby' => 'ID',
+                'order' => 'ASC',
+            ));
+            $user = !empty($admins) ? $admins[0] : false;
+        }
+
+        if (!$user) {
+            return;
+        }
+
+        echo $args['before_widget'];
 ?>
         <div class="fWidgetAuthor">
-            <div class="fWidgetAuthor--name"><?php echo $user->display_name; ?></div>
+            <div class="fWidgetAuthor--name"><?php echo esc_html($user->display_name); ?></div>
             <div class="fWidgetAuthor--description">
-                <p><?php echo $user->description; ?></p>
+                <p><?php echo wp_kses_post($user->description); ?></p>
             </div>
         </div>
-        <?php echo $after_widget;
+<?php
+        echo $args['after_widget'];
     }
 }
 
 class Farallon_Widget_Category extends WP_Widget
-
 {
     function __construct()
     {
@@ -35,33 +47,38 @@ class Farallon_Widget_Category extends WP_Widget
 
     function widget($args, $instance)
     {
-        extract($args);
-        echo $before_widget;
         $categories = get_terms([
             'taxonomy' => 'category',
             'hide_empty' => false,
-            // 'orderby' => 'meta_value_num',
             'order' => 'DESC',
-            // 'meta_key' => '_views',
         ]);
-        echo '<div class="fWidgetCategory--list">';
-        foreach ($categories as $category) {
-            $link = get_term_link($category, 'category')
-        ?>
-            <a class="fWidgetCategory--item" title="<?php echo $category->name; ?>" aria-label="<?php echo $category->name; ?>" href="<?php echo $link; ?>" data-count="<?php echo $category->count; ?>">
-                <?php if (get_term_meta($category->term_id, '_thumb', true)) : ?>
-                    <img class="fWidgetCategory--image" alt="<?php echo $category->name; ?>" aria-label="<?php echo $category->name; ?>" src="<?php echo get_term_meta($category->term_id, '_thumb', true); ?>">
 
-                <?php else : ?>
-                    <img class="fWidgetCategory--image" alt="<?php echo $category->name; ?>" aria-label="<?php echo $category->name; ?>" src="<?php echo get_template_directory_uri(); ?>/build/images/default.jpg" />
-                <?php endif ?>
+        if (empty($categories) || is_wp_error($categories)) {
+            return;
+        }
+
+        echo $args['before_widget'];
+        echo '<div class="fWidgetCategory--list">';
+        $default_img = get_template_directory_uri() . '/build/images/default.jpg';
+
+        foreach ($categories as $category) {
+            $link = get_term_link($category, 'category');
+            if (is_wp_error($link)) {
+                continue;
+            }
+            $thumb = (string)get_term_meta($category->term_id, '_thumb', true);
+            $img_url = $thumb !== '' ? $thumb : $default_img;
+?>
+            <a class="fWidgetCategory--item" title="<?php echo esc_attr($category->name); ?>" aria-label="<?php echo esc_attr($category->name); ?>" href="<?php echo esc_url($link); ?>" data-count="<?php echo esc_attr((string)(int)$category->count); ?>">
+                <img class="fWidgetCategory--image" alt="<?php echo esc_attr($category->name); ?>" aria-label="<?php echo esc_attr($category->name); ?>" src="<?php echo esc_url($img_url); ?>" />
                 <div class="fWidgetCategory--meta">
-                    <div class="fWidgetCategory--title"><?php echo $category->name; ?></div>
+                    <div class="fWidgetCategory--title"><?php echo esc_html($category->name); ?></div>
                 </div>
             </a>
-<?php }
+<?php
+        }
         echo '</div>';
-        echo $after_widget;
+        echo $args['after_widget'];
     }
 }
 

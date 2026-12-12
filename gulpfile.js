@@ -9,6 +9,7 @@ const cssnano = require('cssnano');
 const sass = require('gulp-sass')(require('sass'));
 const rename = require('gulp-rename');
 const ts = require('gulp-typescript');
+
 function fonts() {
     return gulp.src('./fonts/*').pipe(gulp.dest('./build/fonts/'));
 }
@@ -20,8 +21,7 @@ function images() {
 function css() {
     return gulp
         .src('./scss/app.scss')
-        .pipe(plumber())
-        .pipe(sass({ outputStyle: 'compressed' }))
+        .pipe(sass({ outputStyle: 'compressed' }).on('error', sass.logError))
         .pipe(rename({ suffix: '.min' }))
         .pipe(postcss([autoprefixer(), cssnano()]))
         .pipe(gulp.dest('./build/css/'));
@@ -30,8 +30,7 @@ function css() {
 function settingCss() {
     return gulp
         .src('./scss/setting.scss')
-        .pipe(plumber())
-        .pipe(sass({ outputStyle: 'compressed' }))
+        .pipe(sass({ outputStyle: 'compressed' }).on('error', sass.logError))
         .pipe(rename({ suffix: '.min' }))
         .pipe(postcss([autoprefixer(), cssnano()]))
         .pipe(gulp.dest('./build/css/'));
@@ -39,13 +38,14 @@ function settingCss() {
 
 function setting() {
     return gulp
-        .src(['./js/extensions/*', './js/setting.ts'])
-        .pipe(plumber())
+        .src(['./js/setting.ts'])
         .pipe(
             ts({
                 noImplicitAny: true,
+                strictNullChecks: true,
                 outFile: 'setting.js',
                 target: 'es5',
+                lib: ['dom', 'dom.iterable', 'es2015'],
             })
         )
         .pipe(uglify())
@@ -56,12 +56,14 @@ function setting() {
 // Transpile, concatenate and minify scripts
 function scripts() {
     return gulp
-        .src(['./js/extensions/*', './js/app.ts', './js/modules/*'])
+        .src(['./js/app.ts', './js/extensions/*.ts', './js/modules/*.ts'])
         .pipe(
             ts({
                 noImplicitAny: true,
+                strictNullChecks: true,
                 outFile: 'app.js',
                 target: 'es5',
+                lib: ['dom', 'dom.iterable', 'es2015'],
             })
         )
         .pipe(uglify())
@@ -69,29 +71,34 @@ function scripts() {
         .pipe(gulp.dest('./build/js/'));
 }
 
+function watchTaskWrapper(task) {
+    return function wrappedTask() {
+        return task().pipe(plumber());
+    };
+}
+
 // Watch files
 function watchFiles() {
-    gulp.watch(['./js/modules/*', './js/extensions/*', './js/app.ts'], gulp.series(scripts));
+    gulp.watch(['./js/modules/*.ts', './js/extensions/*.ts', './js/app.ts'], gulp.series(watchTaskWrapper(scripts)));
     gulp.watch(
         [
             './scss/app.scss',
-            './scss/modules/*',
-            './scss/templates/*',
-            './scss/base/*',
-            './scss/components/*',
-            './scss/layout/*',
-            './scss/utilities/*',
+            './scss/modules/*.scss',
+            './scss/templates/*.scss',
+            './scss/base/*.scss',
+            './scss/components/*.scss',
+            './scss/layout/*.scss',
+            './scss/utilities/*.scss',
         ],
-        gulp.series(css)
+        gulp.series(watchTaskWrapper(css))
     );
-    gulp.watch(['./scss/setting.scss'], gulp.series(settingCss));
-    gulp.watch(['./js/setting.ts'], gulp.series(setting));
+    gulp.watch(['./scss/setting.scss'], gulp.series(watchTaskWrapper(settingCss)));
+    gulp.watch(['./js/setting.ts'], gulp.series(watchTaskWrapper(setting)));
 }
 
-// define complex tasks
 const js = gulp.series(scripts);
-const watch = gulp.parallel(watchFiles);
-const build = gulp.parallel(watch, gulp.parallel(css, fonts, js, images, settingCss, setting));
+const build = gulp.parallel(css, fonts, js, images, settingCss, setting);
+const watch = gulp.series(build, watchFiles);
 
 exports.css = css;
 exports.js = js;

@@ -9,7 +9,7 @@ get_header(); ?>
     <?php while (have_posts()) : the_post(); ?>
         <article class="fArticle fArticle--wide" itemscope="itemscope" itemtype="http://schema.org/Article">
             <header class="fArticle--header">
-                <h2 class="fArticle--headline" itemprop="headline"><?php the_title(); ?></h2>
+                <h1 class="fArticle--headline" itemprop="headline"><?php the_title(); ?></h1>
             </header>
             <div class="fArticle--content">
                 <?php the_content(); ?>

@@ -2,7 +2,7 @@
 
 <header class="fTerm--header">
     <div class="fTerm--content">
-        <h1 class="fTerm--title"><?php single_term_title('', true); ?></h1>
+        <?php the_archive_title('<h1 class="fTerm--title">', '</h1>'); ?>
         <?php the_archive_description('<div class="fTerm--description">', '</div>'); ?>
     </div>
 </header>

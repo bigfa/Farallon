@@ -1,6 +1,6 @@
 <?php get_header(); ?>
 
-<header class="fTerm--header" data-id="<?php echo get_queried_object()->term_id; ?>">
+<header class="fTerm--header" data-id="<?php echo esc_attr((string)get_queried_object_id()); ?>">
     <div class="fTerm--content">
         <h1 class="fTerm--title"><?php single_term_title('', true); ?></h1>
         <?php the_archive_description('<div class="fTerm--description">', '</div>'); ?>

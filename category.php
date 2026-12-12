@@ -1,8 +1,11 @@
 <?php get_header(); ?>
 
 <header class="fTerm--header">
-    <?php if (get_term_meta(get_queried_object_id(), '_thumb', true)) : ?>
-        <img src="<?php echo get_term_meta(get_queried_object_id(), '_thumb', true); ?>" alt="<?php single_term_title('', true); ?>" class="fTerm--cover">
+    <?php
+    $term_id = get_queried_object_id();
+    $cover = get_term_meta($term_id, '_thumb', true);
+    if ($cover) : ?>
+        <img src="<?php echo esc_url($cover); ?>" alt="<?php echo esc_attr(single_term_title('', false)); ?>" class="fTerm--cover">
     <?php endif; ?>
     <div class="fTerm--content">
         <h1 class="fTerm--title"><?php single_term_title('', true); ?></h1>

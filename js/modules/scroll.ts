@@ -1,50 +1,59 @@
 class farallonScroll extends farallonBase {
-    is_single: boolean = false;
+    private headerEl: HTMLElement | null = null;
+    private postNavEl: HTMLElement | null = null;
+    private backToTopEl: HTMLElement | null = null;
+    private ticking: boolean = false;
+
     constructor() {
         super();
-        this.is_archive = this.obvInit.is_archive;
-        this.is_single = this.obvInit.is_single;
-        this.init();
+        this.headerEl = document.querySelector('.fHeader') as HTMLElement | null;
+        this.postNavEl = document.querySelector('.post-navigation') as HTMLElement | null;
+        this.backToTopEl = document.querySelector('.fBackTop') as HTMLElement | null;
 
-        if (document.querySelector('.fBackTop')) {
-            const backToTop = document.querySelector('.fBackTop') as HTMLElement;
-            window.addEventListener('scroll', () => {
-                const t = window.scrollY || window.pageYOffset;
-                t > 200
-                    ? backToTop!.classList.add('is-active')
-                    : backToTop!.classList.remove('is-active');
-            });
-
-            backToTop.addEventListener('click', () => {
+        if (this.backToTopEl) {
+            this.backToTopEl.addEventListener('click', () => {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             });
         }
+
+        this.init();
     }
 
-    init() {
+    init(): void {
         this.scroll();
     }
 
-    scroll() {
-        const endScroll = document.querySelector('.post-navigation') as HTMLElement;
-        const endScrollTop: any = endScroll ? endScroll.offsetTop : 0;
+    private updateOnScroll(): void {
+        const scrollY = window.scrollY || window.pageYOffset || 0;
 
-        const windowHeight = window.innerHeight;
+        if (this.backToTopEl) {
+            this.backToTopEl.classList.toggle('is-active', scrollY > 200);
+        }
 
-        window.addEventListener('scroll', () => {
-            if (window.scrollY > 10) {
-                document.querySelector('.site--header')?.classList.add('is-active');
-            } else {
-                document.querySelector('.site--header')?.classList.remove('is-active');
-            }
-            if (this.is_single) {
-                if (window.scrollY > endScrollTop - windowHeight) {
-                    document.querySelector('.post-navigation')?.classList.add('is-active');
-                } else {
-                    document.querySelector('.post-navigation')?.classList.remove('is-active');
+        if (this.headerEl) {
+            this.headerEl.classList.toggle('is-active', scrollY > 10);
+        }
+
+        if (this.is_single && this.postNavEl) {
+            const endScrollTop = this.postNavEl.offsetTop;
+            const windowHeight = window.innerHeight;
+            this.postNavEl.classList.toggle('is-active', scrollY > endScrollTop - windowHeight);
+        }
+
+        this.ticking = false;
+    }
+
+    scroll(): void {
+        window.addEventListener(
+            'scroll',
+            () => {
+                if (!this.ticking) {
+                    this.ticking = true;
+                    window.requestAnimationFrame(() => this.updateOnScroll());
                 }
-            }
-        });
+            },
+            { passive: true }
+        );
     }
 }
 

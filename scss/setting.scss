@@ -154,6 +154,8 @@ textarea.code {
     border-radius: 9px;
     background: #fff;
     position: relative;
+    padding: 0;
+    cursor: pointer;
 
     i {
         position: absolute;
@@ -213,6 +215,7 @@ textarea.code {
     color: rgb(255, 255, 255);
     background-color: #737f99;
     padding: 10px 20px;
+    border: 0;
     text-decoration: none;
     line-height: 1.4;
     text-align: center;
@@ -223,6 +226,11 @@ textarea.code {
 
     &:hover {
         background: #455473;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
     }
 }
 

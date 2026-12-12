@@ -1,7 +1,6 @@
 <?php
 class farallonBase
 {
-
     public function __construct()
     {
         global $farallonSetting;
@@ -9,41 +8,44 @@ class farallonBase
         add_action('wp_enqueue_scripts', array($this, 'enqueue_scripts'));
         add_filter('excerpt_length', array($this, 'excerpt_length'));
         add_filter('excerpt_more', array($this, 'excerpt_more'));
-        add_filter("the_excerpt", array($this, 'custom_excerpt_length'), 999);
-        add_theme_support('html5', array(
-            'search-form',
-            'comment-form',
-            'comment-list',
-            'gallery',
-            'caption'
-        ));
-        add_theme_support('title-tag');
-        register_nav_menu('farallon', 'farallon');
-        register_nav_menu('farallon_footer', 'farallon_footer');
-        add_theme_support('post-formats', array('status'));
+        add_filter('the_excerpt', array($this, 'custom_excerpt_length'), 999);
         add_filter('pre_option_link_manager_enabled', '__return_true');
         add_action('widgets_init', array($this, 'widgets_init'));
         add_action('wp_head', array($this, 'head_output'), 11);
         add_action('edit_category_form_fields', array($this, 'add_category_cover_form_item'));
-        add_action('edited_terms', array($this, 'update_my_category_fields'));
-        add_theme_support('post-thumbnails');
+        add_action('edited_category', array($this, 'update_my_category_fields'), 10, 2);
         add_filter('template_include', array($this, 'category_card_template'), 1);
-        if ($farallonSetting->get_setting('toc'))
+
+        if ($farallonSetting->get_setting('toc')) {
             add_filter('the_content', array($this, 'farallon_toc'));
-        if ($farallonSetting->get_setting('gravatar_proxy'))
+        }
+        if ($farallonSetting->get_setting('gravatar_proxy')) {
             add_filter('get_avatar_url', array($this, 'gravatar_proxy'), 10, 3);
+        }
 
-        add_action('admin_enqueue_scripts', array($this, 'admin_enquenue_scripts'));
+        add_action('admin_enqueue_scripts', array($this, 'admin_enqueue_scripts'));
 
-        if ($farallonSetting->get_setting('exclude_status'))
-            add_filter('pre_get_posts', array($this, 'exclude_post_format'));
-        if ($farallonSetting->get_setting('image_zoom'))
+        if ($farallonSetting->get_setting('exclude_status')) {
+            add_action('pre_get_posts', array($this, 'exclude_post_format'));
+        }
+        if ($farallonSetting->get_setting('image_zoom')) {
             add_filter('the_content', array($this, 'image_zoom'));
-
-        if ($farallonSetting->get_setting('rss_tag'))
+        }
+        if ($farallonSetting->get_setting('rss_tag')) {
             add_action('rss2_head', array($this, 'add_rss_tag'));
+        }
+        if ($farallonSetting->get_setting('title_sep')) {
+            add_filter('document_title_separator', array($this, 'title_separator'));
+        }
 
         add_filter('body_class', array($this, 'add_body_class'));
+    }
+
+    function title_separator($sep)
+    {
+        global $farallonSetting;
+        $custom_sep = trim((string)$farallonSetting->get_setting('title_sep'));
+        return $custom_sep !== '' ? $custom_sep : $sep;
     }
 
     function add_body_class($classes)
@@ -61,50 +63,72 @@ class farallonBase
         echo $farallonSetting->get_setting('rss_tag');
     }
 
-
     function image_zoom($content)
     {
-        $pattern = "/<a(.*?)href=('|\")([^>]*).(bmp|gif|jpeg|jpg|png)('|\")(.*?)>(.*?)<\/a>/i";
-        $replacement = '<a$1href=$2$3.$4$5 data-action="imageZoomIn" $6>$7</a>';
-        $content = preg_replace($pattern, $replacement, $content);
-        return $content;
+        $pattern = '/<a([^>]*)href=(["\'])([^"\']+\.(?:bmp|gif|jpeg|jpg|png|webp|avif)(?:\?[^"\']*)?)\2([^>]*)>(.*?)<\/a>/is';
+        $result = preg_replace_callback($pattern, function ($matches) {
+            $before = $matches[1];
+            $quote = $matches[2];
+            $url = $matches[3];
+            $after = $matches[4];
+            $inner = $matches[5];
+
+            if (stripos($before . $after, 'data-action=') !== false) {
+                return $matches[0];
+            }
+
+            return '<a' . $before . 'href=' . $quote . $url . $quote . ' data-action="imageZoomIn"' . $after . '>' . $inner . '</a>';
+        }, $content);
+
+        return $result !== null ? $result : $content;
     }
 
     function exclude_post_format($query)
     {
-        if ($query->is_home() && $query->is_main_query()) {
-            $query->set('tax_query', array(
-                array(
-                    'taxonomy' => 'post_format',
-                    'field' => 'slug',
-                    'terms' => array('post-format-status'),
-                    'operator' => 'NOT IN'
-                )
-            ));
+        if (!is_admin() && $query->is_home() && $query->is_main_query()) {
+            $tax_query = $query->get('tax_query');
+            if (!is_array($tax_query)) {
+                $tax_query = array();
+            }
+            $tax_query[] = array(
+                'taxonomy' => 'post_format',
+                'field' => 'slug',
+                'terms' => array('post-format-status'),
+                'operator' => 'NOT IN'
+            );
+            $query->set('tax_query', $tax_query);
         }
     }
 
     function update_my_category_fields($term_id)
     {
-        if (isset($_POST['taxonomy']) && $_POST['taxonomy'] == 'category') :
-            if ($_POST['_category_cover']) {
-                update_term_meta($term_id, '_thumb', $_POST['_category_cover']);
-            } else {
-                delete_term_meta($term_id, '_thumb');
-            }
+        if (!current_user_can('manage_categories')) {
+            return;
+        }
 
-            if ($_POST['_category_card']) {
-                update_term_meta($term_id, '_card', 1);
-            } else {
-                delete_term_meta($term_id, '_card');
-            }
+        if (
+            !isset($_POST['farallon_category_meta_nonce']) ||
+            !wp_verify_nonce(wp_unslash($_POST['farallon_category_meta_nonce']), 'farallon_category_meta')
+        ) {
+            return;
+        }
 
-        endif;
+        $cover = isset($_POST['_category_cover']) ? esc_url_raw(trim(wp_unslash($_POST['_category_cover']))) : '';
+        if ($cover !== '') {
+            update_term_meta($term_id, '_thumb', $cover);
+        } else {
+            delete_term_meta($term_id, '_thumb');
+        }
+
+        if (!empty($_POST['_category_card'])) {
+            update_term_meta($term_id, '_card', 1);
+        } else {
+            delete_term_meta($term_id, '_card');
+        }
     }
 
     function category_card_template($template_path)
     {
-        global $wp_query;
         if (is_category()) {
             $category_id = get_queried_object_id();
             $card = get_term_meta($category_id, '_card', true);
@@ -115,76 +139,148 @@ class farallonBase
         return $template_path;
     }
 
-    //Adds the custom title box to the category editor
+    // Adds the custom cover and card template options to the category editor
     function add_category_cover_form_item($category)
     {
-        $cover  = get_term_meta($category->term_id, '_thumb', true);
-        $card  = get_term_meta($category->term_id, '_card', true); ?>
+        $cover = (string)get_term_meta($category->term_id, '_thumb', true);
+        $card = (bool)get_term_meta($category->term_id, '_card', true);
+        wp_nonce_field('farallon_category_meta', 'farallon_category_meta_nonce');
+    ?>
         <table class="form-table">
             <tr class="form-field">
-                <th scope="row" valign="top"><label for="_category_cover"><?php _e('Cover', 'Farallon'); ?></label></th>
-                <td><input name="_category_cover" id="_category_cover" type="text" size="40" aria-required="false" value="<?php echo $cover; ?>" class="regular-text ltr" />
-                    <p class="description"><button id="upload-categoryCover" class="button"><?php _e('Upload', 'Farallon'); ?></button></p>
-                    <p class="description"><?php _e('Category cover url.', 'Farallon'); ?></p>
+                <th scope="row" valign="top"><label for="_category_cover"><?php esc_html_e('Cover', 'Farallon'); ?></label></th>
+                <td>
+                    <input name="_category_cover" id="_category_cover" type="text" size="40" aria-required="false" value="<?php echo esc_attr($cover); ?>" class="regular-text ltr" />
+                    <p class="description"><button type="button" id="upload-categoryCover" class="button"><?php esc_html_e('Upload', 'Farallon'); ?></button></p>
+                    <p class="description"><?php esc_html_e('Category cover url.', 'Farallon'); ?></p>
                 </td>
             </tr>
             <tr class="form-field">
-                <th scope="row"><?php _e('Card Template', 'Farallon'); ?></th>
+                <th scope="row"><?php esc_html_e('Card Template', 'Farallon'); ?></th>
                 <td>
                     <fieldset>
-                        <legend class="screen-reader-text"><span>
-                                <?php _e('Card Template', 'Farallon'); ?></span></legend><label for="_category_card">
-                            <input name="_category_card" type="checkbox" id="_category_card" value="1" <?php if ($card) echo 'checked' ?>>
-                            <?php _e('Use Card Template', 'Farallon'); ?></label>
+                        <legend class="screen-reader-text"><span><?php esc_html_e('Card Template', 'Farallon'); ?></span></legend>
+                        <label for="_category_card">
+                            <input name="_category_card" type="checkbox" id="_category_card" value="1" <?php checked($card, true); ?>>
+                            <?php esc_html_e('Use Card Template', 'Farallon'); ?>
+                        </label>
                     </fieldset>
                 </td>
             </tr>
         </table>
-<?php }
+    <?php
+    }
 
     function gravatar_proxy($url, $id_or_email, $args)
     {
         global $farallonSetting;
-        $url = str_replace(array("www.gravatar.com", "cn.gravatar.com", "0.gravatar.com", "1.gravatar.com", "2.gravatar.com", "secure.gravatar.com"), $farallonSetting->get_setting('gravatar_proxy'), $url);
-        return $url;
+        $proxy = trim((string)$farallonSetting->get_setting('gravatar_proxy'));
+        $proxy = preg_replace('#^https?://#i', '', $proxy);
+        $proxy = trim($proxy, '/');
+        if ($proxy === '') {
+            return $url;
+        }
+        return str_replace(
+            array('www.gravatar.com', 'cn.gravatar.com', '0.gravatar.com', '1.gravatar.com', '2.gravatar.com', 'secure.gravatar.com'),
+            $proxy,
+            $url
+        );
     }
 
     function farallon_toc($content)
     {
+        if (!is_singular() || !in_the_loop() || !is_main_query()) {
+            return $content;
+        }
+
         global $farallonSetting;
-        $toc_start = $farallonSetting->get_setting('toc_start') ? $farallonSetting->get_setting('toc_start') : 3;
-        preg_match_all('/<h([' . $toc_start . '-6]).*?>(.*?)<\/h[' . $toc_start . '-6]>/i', $content, $matches, PREG_SET_ORDER);
+        $raw_start = (string)$farallonSetting->get_setting('toc_start');
+        $digits = preg_replace('/[^0-9]/', '', $raw_start);
+        $toc_start = $digits !== '' ? max(1, min(6, (int)$digits)) : 3;
 
-        if ($matches && is_singular()) {
-            $toc = '<ul>';
-            $previous_level = 3;
-            $count = 1;
+        $items = array();
+        $count = 1;
+        $pattern = '/<h([' . $toc_start . '-6])(\b[^>]*)>(.*?)<\/h\1>/is';
 
-            foreach ($matches as $match) {
-                $level = $match[1];
-                $title = $match[2];
-                if ($level > $previous_level) {
-                    $toc .= '<ul>';
-                } elseif ($level < $previous_level) {
-                    $toc .= str_repeat('</ul></li>', $previous_level - $level);
+        $updated_content = preg_replace_callback($pattern, function ($match) use (&$items, &$count) {
+            $level = (int)$match[1];
+            $attrs = $match[2];
+            $inner = $match[3];
+            $plain_title = trim(wp_strip_all_tags($inner));
+
+            if ($plain_title === '') {
+                return $match[0];
+            }
+
+            if (preg_match('/\bid=(["\'])([^"\']+)\1/i', $attrs, $id_match)) {
+                $id = $id_match[2];
+                $heading_html = $match[0];
+            } else {
+                $id = 'toc-' . $count;
+                $heading_html = sprintf('<h%d%s id="%s">%s</h%d>', $level, $attrs, esc_attr($id), $inner, $level);
+            }
+
+            $items[] = array(
+                'level' => $level,
+                'id' => $id,
+                'title' => $plain_title,
+            );
+            $count++;
+
+            return $heading_html;
+        }, $content);
+
+        if (empty($items) || $updated_content === null) {
+            return $content;
+        }
+
+        $min_level = min(array_column($items, 'level'));
+        $toc = '<ul>';
+        $prev_level = $min_level;
+        $first = true;
+
+        foreach ($items as $item) {
+            $level = $item['level'];
+            if ($first) {
+                if ($level > $prev_level) {
+                    $toc .= str_repeat('<li><ul>', $level - $prev_level);
+                }
+                $first = false;
+            } else {
+                if ($level > $prev_level) {
+                    for ($i = $prev_level; $i < $level; $i++) {
+                        $toc .= ($i === $prev_level) ? '<ul>' : '<li><ul>';
+                    }
+                } elseif ($level < $prev_level) {
+                    $toc .= '</li>' . str_repeat('</ul></li>', $prev_level - $level);
                 } else {
                     $toc .= '</li>';
                 }
-
-                $toc .= sprintf('<li><a href="#toc-%s">%s</a>', $count, $title);
-                $content = str_replace($match[0], sprintf('<h%s id="toc-%s">%s</h%s>', $level, $count, $title, $level), $content);
-
-                $previous_level = $level;
-                $count++;
             }
 
-            $toc .= str_repeat('</li></ul>', $previous_level - 2);
-            $toc .= '</ul>';
-
-            $content = '<details class="fArticle--toc" open><summary>' . __('Table of content', 'Farallon') . '</summary>' . $toc . '</details>' . $content;
+            $toc .= sprintf('<li><a href="#%s">%s</a>', esc_attr($item['id']), esc_html($item['title']));
+            $prev_level = $level;
         }
 
-        return $content;
+        $toc .= '</li>' . str_repeat('</ul></li>', max(0, $prev_level - $min_level)) . '</ul>';
+
+        return '<details class="fArticle--toc" open><summary>' . esc_html__('Table of content', 'Farallon') . '</summary>' . $toc . '</details>' . $updated_content;
+    }
+
+    private function get_twitter_handle()
+    {
+        global $farallonSetting;
+        $twitter = trim((string)$farallonSetting->get_setting('twitter'));
+        if ($twitter === '') {
+            return '';
+        }
+        if (preg_match('#(?:twitter\.com|x\.com)/@?([A-Za-z0-9_]{1,15})#i', $twitter, $m)) {
+            return '@' . $m[1];
+        }
+        if (preg_match('/^@?([A-Za-z0-9_]{1,15})$/', $twitter, $m)) {
+            return '@' . $m[1];
+        }
+        return '';
     }
 
     function head_output()
@@ -192,54 +288,77 @@ class farallonBase
         global $wp, $post, $farallonSetting;
         $current_url = home_url(add_query_arg(array(), $wp->request));
         $description = '';
-        $ogmeta = '<meta property="og:title" content="' . wp_get_document_title() . '">';
-        $ogmeta .= '<meta property="og:url" content="' . $current_url . '">';
-        if (is_singular()) {
+        $ogmeta = '<meta property="og:title" content="' . esc_attr(wp_get_document_title()) . '">' . "\n";
+        $ogmeta .= '<meta property="og:url" content="' . esc_url($current_url) . '">' . "\n";
+
+        if (is_singular() && $post instanceof WP_Post) {
             $ID = $post->ID;
             $author = $post->post_author;
 
-            if (has_excerpt()) {
-                $description = get_the_excerpt();
-            } else if (get_post_meta($ID, "_description", true)) {
-                $description = get_post_meta($ID, "_description", true);
+            if (has_excerpt($ID)) {
+                $description = get_the_excerpt($ID);
+            } elseif (get_post_meta($ID, '_description', true)) {
+                $description = (string)get_post_meta($ID, '_description', true);
             } else {
-                $description = $post->post_title . '，' . __('author', 'Farallon') . ':' . get_the_author_meta('nickname', $author) . '，' . __('published on', 'Farallon') . get_the_date('Y-m-d');
+                $description = get_the_title($ID) . '，' . __('author', 'Farallon') . ':' . get_the_author_meta('nickname', $author) . '，' . __('published on', 'Farallon') . get_the_date('Y-m-d', $ID);
             }
 
-            echo '<meta name="description" content="' . $description . '">';
-            $ogmeta .= '<meta property="og:image" content="' . farallon_get_background_image($ID) . '">';
-            $ogmeta .= '<meta property="og:description" content="' . $description . '">';
-            $ogmeta .= '<meta property="og:type" content="article">';
-            $twitter_meta = '<meta name="twitter:card" content="summary_large_image">';
-            $twitter_meta .= '<meta name="twitter:image:src" content="' . farallon_get_background_image($post->ID) . '">';
-            $twitter_meta .= '<meta name="twitter:site" content="@fatesinger">';
-            $twitter_meta .= '<meta name="twitter:title" content="' . $post->post_title . '">';
-            $twitter_meta .= '<meta name="twitter:description" content="' . $description . '">';
+            $description = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string)$description)));
+            $og_image = farallon_get_background_image($ID);
+
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+            if ($og_image) {
+                $ogmeta .= '<meta property="og:image" content="' . esc_url($og_image) . '">' . "\n";
+            }
+            $ogmeta .= '<meta property="og:description" content="' . esc_attr($description) . '">' . "\n";
+            $ogmeta .= '<meta property="og:type" content="article">' . "\n";
+
+            $twitter_meta = '<meta name="twitter:card" content="summary_large_image">' . "\n";
+            if ($og_image) {
+                $twitter_meta .= '<meta name="twitter:image:src" content="' . esc_url($og_image) . '">' . "\n";
+            }
+            $twitter_handle = $this->get_twitter_handle();
+            if ($twitter_handle !== '') {
+                $twitter_meta .= '<meta name="twitter:site" content="' . esc_attr($twitter_handle) . '">' . "\n";
+            }
+            $twitter_meta .= '<meta name="twitter:title" content="' . esc_attr(get_the_title($ID)) . '">' . "\n";
+            $twitter_meta .= '<meta name="twitter:description" content="' . esc_attr($description) . '">' . "\n";
             echo $twitter_meta;
         } else {
             if (is_home()) {
-                $description = $farallonSetting->get_setting('description');
+                $description = (string)$farallonSetting->get_setting('description');
             } elseif (is_category()) {
-                $description = single_cat_title('', false) . " - " . trim(strip_tags(category_description()));
+                $description = single_cat_title('', false) . ' - ' . trim(wp_strip_all_tags((string)category_description()));
             } elseif (is_tag()) {
-                $description = trim(strip_tags(tag_description()));
+                $description = trim(wp_strip_all_tags((string)tag_description()));
             } else {
-                $description = $farallonSetting->get_setting('description');
+                $description = (string)$farallonSetting->get_setting('description');
             }
+
+            $description = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags($description)));
             $description = mb_substr($description, 0, 220, 'utf-8');
-            if ($farallonSetting->get_setting('og_default_thumb')) {
-                $ogmeta .= '<meta property="og:image" content="' . $farallonSetting->get_setting('og_default_thumb') . '">';
+
+            $default_thumb = $farallonSetting->get_setting('og_default_thumb');
+            if ($default_thumb) {
+                $ogmeta .= '<meta property="og:image" content="' . esc_url($default_thumb) . '">' . "\n";
             }
-            if ($description) $ogmeta .= '<meta property="og:description" content="' . $description . '">';
-            $ogmeta .= '<meta property="og:type" content="website">';
-            if ($description) echo '<meta name="description" content="' . $description . '">';
+            if ($description !== '') {
+                $ogmeta .= '<meta property="og:description" content="' . esc_attr($description) . '">' . "\n";
+                echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+            }
+            $ogmeta .= '<meta property="og:type" content="website">' . "\n";
         }
+
         echo $ogmeta;
+
+        $headcode = $farallonSetting->get_setting('headcode');
+        if ($headcode) {
+            echo $headcode . "\n";
+        }
     }
 
     function widgets_init()
     {
-
         register_sidebar(array(
             'name'          => __('Homepage Top', 'Farallon'),
             'id'            => 'topbar',
@@ -274,7 +393,7 @@ class farallonBase
     function custom_excerpt_length($excerpt)
     {
         if (has_excerpt()) {
-            $excerpt = wp_trim_words(get_the_excerpt(), apply_filters("excerpt_length", 80));
+            $excerpt = wp_trim_words(get_the_excerpt(), apply_filters('excerpt_length', 80));
         }
         return $excerpt;
     }
@@ -289,22 +408,26 @@ class farallonBase
         return 80;
     }
 
-    function admin_enquenue_scripts()
+    function admin_enqueue_scripts($hook_suffix = '')
     {
-        // check if is category edit page and enquenue wp media
-        if (isset($_GET['taxonomy']) && $_GET['taxonomy'] == 'category') {
+        if (
+            in_array($hook_suffix, array('term.php', 'edit-tags.php'), true) &&
+            isset($_GET['taxonomy']) &&
+            $_GET['taxonomy'] === 'category'
+        ) {
             wp_enqueue_media();
-            wp_enqueue_script('farallon-setting', get_template_directory_uri() . '/build/js/setting.min.js', ['jquery'], FARALLON_VERSION, true);
+            wp_enqueue_script('farallon-category-meta', get_template_directory_uri() . '/build/js/setting.min.js', [], FARALLON_VERSION, true);
             wp_localize_script(
-                'farallon-setting',
+                'farallon-category-meta',
                 'obvInit',
                 [
-                    'is_single' => is_singular(),
-                    'post_id' => get_the_ID(),
+                    'is_single' => false,
+                    'post_id' => 0,
                     'restfulBase' => esc_url_raw(rest_url()),
                     'nonce' => wp_create_nonce('wp_rest'),
                     'ajaxurl' => admin_url('admin-ajax.php'),
                     'success_message' => __('Setting saved success!', 'Farallon'),
+                    'error_message' => __('Failed to save settings.', 'Farallon'),
                     'upload_title' => __('Upload Image', 'Farallon'),
                     'upload_button' => __('Set Category Image', 'Farallon'),
                 ]
@@ -336,15 +459,22 @@ class farallonBase
             'obvInit',
             [
                 'is_single' => is_singular(),
-                'post_id' => get_the_ID(),
+                'post_id' => (int)get_the_ID(),
                 'restfulBase' => esc_url_raw(rest_url()),
                 'nonce' => wp_create_nonce('wp_rest'),
-                'darkmode' => !!$farallonSetting->get_setting('darkmode'),
+                'darkmode' => (bool)$farallonSetting->get_setting('darkmode'),
                 'version' => FARALLON_VERSION,
                 'is_archive' => is_archive(),
-                'archive_id' => get_queried_object_id(),
+                'archive_id' => (int)get_queried_object_id(),
                 'post_view' => true,
-                'hide_home_cover' => !!$farallonSetting->get_setting('hide_home_cover'),
+                'hide_home_cover' => (bool)$farallonSetting->get_setting('hide_home_cover'),
+                'always_home_cover' => (bool)$farallonSetting->get_setting('always_home_cover'),
+                'home_author' => (bool)$farallonSetting->get_setting('home_author'),
+                'home_cat' => (bool)$farallonSetting->get_setting('home_cat'),
+                'home_like' => (bool)$farallonSetting->get_setting('home_like'),
+                'home_readtime' => (bool)$farallonSetting->get_setting('home_readtime'),
+                'home_image_count' => (bool)$farallonSetting->get_setting('home_image_count'),
+                'image_zoom' => (bool)$farallonSetting->get_setting('image_zoom'),
                 'success_message' => __('Loading successful!', 'Farallon'),
                 'comment_submit_success_text' => __('Comment submitted successfully!', 'Farallon'),
                 'no_more_posts_message' => __('No more posts available.', 'Farallon'),
@@ -353,12 +483,16 @@ class farallonBase
                 'more_text' => __('Loadmore', 'Farallon'),
                 'now_text' => __('Just now', 'Farallon'),
                 'like_success_message' => __('You liked this post!', 'Farallon'),
+                'already_liked_message' => __('You have already liked this post', 'Farallon'),
+                'error_message' => __('Request failed, please try again.', 'Farallon'),
             ]
         );
         if ($farallonSetting->get_setting('javascript')) {
             wp_add_inline_script('farallon-script', $farallonSetting->get_setting('javascript'));
         }
-        if (is_singular()) wp_enqueue_script("comment-reply");
+        if (is_singular() && comments_open() && get_option('thread_comments')) {
+            wp_enqueue_script('comment-reply');
+        }
     }
 }
 global $farallonBase;

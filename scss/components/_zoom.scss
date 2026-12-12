@@ -21,6 +21,7 @@
         display: flex;
         align-items: center;
 
+        &.is-finished,
         &.is-finieshed {
             opacity: 1;
         }
@@ -61,28 +62,6 @@
 
 .mfp-arrow-left {
     position: absolute;
-    opacity: 0.65;
-    left: 0;
-    margin: 0;
-    top: 50%;
-    margin-top: -55px;
-    padding: 0;
-    width: 90px;
-    height: 110px;
-    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
-    border: 0;
-    background-color: rgba(0, 0, 0, 0);
-    color: var(--farallon-text-light);
-    cursor: pointer;
-
-    svg {
-        transform: rotate(180deg);
-        fill: currentColor;
-    }
-}
-
-.mfp-arrow-left {
-    position: absolute;
     left: 10px;
     margin: 0;
     top: 50%;
@@ -98,10 +77,11 @@
     border-radius: 100%;
     -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
     border: 0;
-    color: var(--text-gray-light);
+    color: var(--farallon-text-light);
 
     svg {
         transform: rotate(180deg);
+        fill: currentColor;
     }
 
     &.disabled {

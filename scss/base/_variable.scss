@@ -16,8 +16,10 @@
     --farallon-background-opacity: 0.9;
     --farallon-background-white-opacity: rgba(255, 255, 255, var(--farallon-background-opacity));
 
-    --farallon-griedent-start: #007cf0;
-    --farallon-griedent-end: #00dfd8;
+    --farallon-gradient-start: #007cf0;
+    --farallon-gradient-end: #00dfd8;
+    --farallon-griedent-start: var(--farallon-gradient-start);
+    --farallon-griedent-end: var(--farallon-gradient-end);
 
     --farallon-border-color: rgba(0, 0, 0, 0.1);
     --farallon-border-color-light: rgba(0, 0, 0, 0.05);
@@ -76,12 +78,4 @@
     font-weight: 500;
     font-style: normal;
     font-display: swap;
-}
-
-@font-face {
-    font-family: 'mrs_saint_delafieldregular';
-    src: url('../fonts/mrssaintdelafield-regular-webfont.woff2') format('woff2'),
-        url('../fonts/mrssaintdelafield-regular-webfont.woff') format('woff');
-    font-weight: normal;
-    font-style: normal;
 }
